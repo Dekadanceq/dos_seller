@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DOS Seller</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero-card">
+        <div class="mode-switch" role="tablist" aria-label="Режим работы">
+          <button id="manual-mode-button" type="button" class="mode-pill active">Ручной режим</button>
+          <button id="auto-mode-button" type="button" class="mode-pill ghost">Auto очередь</button>
+          <button id="design-mode-button" type="button" class="mode-pill ghost">AI коллаж</button>
+          <button id="kaspi-mode-button" type="button" class="mode-pill ghost">Kaspi</button>
+        </div>
+
+        <section id="manual-mode-panel">
+          <p class="eyebrow">WB Card Flow</p>
+          <h1>Ссылка, проверка, публикация</h1>
+          <p class="hero-copy">
+            Сервис работает по шагам: находит карточку, показывает характеристики,
+            переписывает описание, собирает 4 фото и только после вашей проверки
+            отправляет товар в WB. Магазин: <strong>MiraCYL</strong>. Бренд: <strong>без бренда</strong>.
+          </p>
+
+          <form id="lookup-form" class="lookup-form">
+            <label class="field field-main">
+              <span>WB ссылка или nmId</span>
+              <input
+                id="url-input"
+                name="url"
+                type="text"
+                placeholder="https://global.wildberries.ru/catalog/221973010/detail.aspx"
+                autocomplete="off"
+                required
+              >
+            </label>
+            <button id="lookup-button" type="submit">Найти карточку</button>
+          </form>
+
+          <div id="global-status" class="status-box muted">
+            Вставьте ссылку. После этого система пройдет стадии по очереди и на каждой будет ждать подтверждение.
+          </div>
+
+          <div id="progress-steps" class="progress-steps"></div>
+        </section>
+
+        <section id="auto-mode-panel" class="hidden">
+          <p class="eyebrow">WB Auto Queue</p>
+          <h1>Пакетная загрузка без ручных шагов</h1>
+          <p class="hero-copy">
+            В этом режиме система обрабатывает очередь до 10 ссылок подряд: сама переписывает название и описание,
+            собирает 4 AI-фото и отправляет карточки в WB. Цена фиксирована: <strong>5000</strong>.
+          </p>
+
+          <div class="auto-layout">
+            <div class="panel-box">
+              <div class="auto-discovery-controls">
+                <label class="field">
+                  <span>Автопоиск</span>
+                  <select id="auto-discovery-category">
+                    <option value="both">Наушники + часы</option>
+                    <option value="headphones">Только наушники</option>
+                    <option value="smartwatch">Только часы</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Сколько карточек</span>
+                  <input id="auto-discovery-limit" type="number" min="1" max="10" step="1" value="10">
+                </label>
+              </div>
+              <div class="action-row">
+                <button id="auto-discovery-button" type="button" class="ghost">Найти generic-кандидатов</button>
+              </div>
+              <label class="field">
+                <span>Очередь ссылок</span>
+                <textarea
+                  id="auto-queue-input"
+                  rows="10"
+                  placeholder="По одной ссылке в строке. Максимум 10."
+                ></textarea>
+              </label>
+              <label class="field">
+                <span>Промпт для фото</span>
+                <textarea
+                  id="auto-design-brief-input"
+                  rows="6"
+                  placeholder="Измени стиль карточки, сделай другой маркетплейс-дизайн, убери бренды и лишние названия, товар не меняй."
+                ></textarea>
+              </label>
+              <div id="auto-queue-status" class="status-box muted">
+                Добавьте ссылки и запустите очередь. Карточки будут обрабатываться по одной.
+              </div>
+              <div class="action-row">
+                <button id="auto-queue-start-button" type="button">Запустить очередь</button>
+                <button id="auto-queue-refresh-button" type="button" class="ghost">Обновить статус</button>
+              </div>
+            </div>
+
+            <div class="panel-box">
+              <div class="meta-grid compact">
+                <p><strong>Режим:</strong> auto queue</p>
+                <p><strong>Цена:</strong> 5000</p>
+                <p><strong>Лимит:</strong> до 10 ссылок</p>
+                <p><strong>Фото:</strong> 4 AI-кадра на карточку</p>
+              </div>
+              <div id="auto-queue-summary" class="status-box muted">
+                Очередь еще не запускалась.
+              </div>
+              <div id="auto-discovery-summary" class="status-box muted">
+                Автопоиск исключает брендовые карточки по title, brand и supplier.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-box auto-results-box">
+            <p class="block-label">Элементы очереди</p>
+            <div id="auto-queue-results" class="auto-results"></div>
+          </div>
+        </section>
+
+        <section id="design-mode-panel" class="hidden">
+          <p class="eyebrow">Gemini Design</p>
+          <h1>Коллаж из фото товара</h1>
+          <p class="hero-copy">
+            Загрузите фото или PDF, задайте название товара и получите один 2x2 коллаж в стиле MiraCYL.
+          </p>
+
+          <div class="design-collage-layout">
+            <div class="panel-box">
+              <label class="field">
+                <span>Название товара</span>
+                <input
+                  id="design-collage-product-input"
+                  type="text"
+                  placeholder="Например: BMX велосипед MiraCYL D-20A"
+                  autocomplete="off"
+                >
+              </label>
+              <label class="field">
+                <span>Фото или PDF</span>
+                <input
+                  id="design-collage-file-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,application/pdf"
+                  multiple
+                >
+              </label>
+              <label class="field">
+                <span>Дизайн</span>
+                <textarea
+                  id="design-collage-brief-input"
+                  rows="6"
+                  placeholder="Например: BMX, акцент на широкие шины, размеры, надежность, без копирования исходников."
+                ></textarea>
+              </label>
+              <div id="design-collage-status" class="status-box muted">
+                Добавьте файлы и запустите генерацию.
+              </div>
+              <div class="action-row">
+                <button id="design-collage-generate-button" type="button">Сгенерировать</button>
+                <button id="design-collage-clear-button" type="button" class="ghost">Очистить</button>
+              </div>
+            </div>
+
+            <div class="panel-box">
+              <p class="block-label">Исходники</p>
+              <div id="design-collage-source-list" class="design-collage-source-list"></div>
+            </div>
+          </div>
+
+          <div class="panel-box design-collage-result-box">
+            <p class="block-label">Результат</p>
+            <div id="design-collage-result" class="design-collage-result">
+              <div class="empty-box">Коллаж еще не создан.</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="kaspi-mode-panel" class="hidden">
+          <p class="eyebrow">Kaspi Orders</p>
+          <h1>Kaspi: накладные и контроль цен</h1>
+          <p class="hero-copy">
+            В разделе Kaspi есть два отдельных подмодуля: накладные по заказам и контроль цен по группам товаров.
+            Для repricing v1 SKU распределяются по внутренним группам и проверяются по публичной карточке Kaspi,
+            если для SKU задана ссылка вида <strong>https://kaspi.kz/shop/p/...</strong>.
+          </p>
+
+          <div class="kaspi-submode-switch" role="tablist" aria-label="Подмодули Kaspi">
+            <button id="kaspi-waybills-tab" type="button" class="mode-pill active">Накладные</button>
+            <button id="kaspi-pricing-tab" type="button" class="mode-pill ghost">Контроль цен</button>
+          </div>
+
+          <section id="kaspi-waybills-panel">
+          <div class="kaspi-layout">
+            <div class="panel-box">
+              <div class="kaspi-stage-switch" role="tablist" aria-label="Стадии Kaspi">
+                <button id="kaspi-stage-packaging" type="button" class="ghost">Упаковка</button>
+                <button id="kaspi-stage-transfer" type="button" class="ghost">Передача</button>
+                <button id="kaspi-stage-delivered" type="button" class="ghost">Переданы на доставку</button>
+              </div>
+
+              <div class="kaspi-filter-row">
+                <label class="field">
+                  <span>По городу</span>
+                  <input
+                    id="kaspi-city-filter-input"
+                    type="text"
+                    placeholder="Например: Алматы"
+                    autocomplete="off"
+                  >
+                </label>
+                <label class="field">
+                  <span>По заказу</span>
+                  <input
+                    id="kaspi-order-filter-input"
+                    type="text"
+                    placeholder="Номер заказа"
+                    autocomplete="off"
+                  >
+                </label>
+                <label class="field">
+                  <span>По товару</span>
+                  <input
+                    id="kaspi-product-filter-input"
+                    type="text"
+                    placeholder="Например: браслет, SOKOLOV, фианит"
+                    autocomplete="off"
+                  >
+                </label>
+              </div>
+
+              <div id="kaspi-status" class="status-box muted">
+                Выберите стадию и загрузите заказы Kaspi.
+              </div>
+
+              <div class="action-row">
+                <button id="kaspi-refresh-button" type="button">Обновить заказы</button>
+                <button id="kaspi-form-waybills-button" type="button" class="ghost">Сформировать накладные</button>
+                <button id="kaspi-print-selected-button" type="button" class="ghost">Печать выбранных</button>
+                <button id="kaspi-print-all-button" type="button" class="ghost">Печать всего списка</button>
+              </div>
+            </div>
+
+            <div class="panel-box">
+              <div class="meta-grid compact">
+                <p><strong>Упаковка:</strong> <span id="kaspi-count-packaging">0</span></p>
+                <p><strong>Передача:</strong> <span id="kaspi-count-transfer">0</span></p>
+                <p><strong>Переданы:</strong> <span id="kaspi-count-delivered">0</span></p>
+                <p><strong>Текущая стадия:</strong> <span id="kaspi-active-stage-label">-</span></p>
+              </div>
+              <div id="kaspi-summary" class="status-box muted">
+                Данные Kaspi еще не загружались.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-box auto-results-box">
+            <p class="block-label">Заказы Kaspi</p>
+            <div id="kaspi-order-results" class="kaspi-order-results"></div>
+          </div>
+          </section>
+
+          <section id="kaspi-pricing-panel" class="hidden">
+            <div class="kaspi-pricing-shell">
+              <div class="kaspi-pricing-control-panel">
+                <div class="kaspi-pricing-table-head">
+                  <div>
+                    <p class="block-label">Контроль демпинга и цен</p>
+                    <div id="kaspi-pricing-summary" class="minor-copy">Каталог repricing еще не загружался.</div>
+                  </div>
+                  <div class="kaspi-pricing-counts">
+                    <span>SKU: <strong id="kaspi-pricing-count-total">0</strong></span>
+                    <span>Включено: <strong id="kaspi-pricing-count-enabled">0</strong></span>
+                    <span>С карточкой: <strong id="kaspi-pricing-count-card-url">0</strong></span>
+                    <span>Групп: <strong id="kaspi-pricing-count-groups">0</strong></span>
+                  </div>
+                </div>
+
+                <div class="kaspi-pricing-toolbar">
+                  <label class="field">
+                    <span>Рабочая группа</span>
+                    <input
+                      id="kaspi-pricing-group-filter-input"
+                      type="text"
+                      placeholder="Например: вело1"
+                      autocomplete="off"
+                    >
+                  </label>
+                  <button id="kaspi-pricing-refresh-button" type="button" class="ghost">Обновить</button>
+                </div>
+
+                <div id="kaspi-pricing-status" class="status-box muted">
+                  Выберите группу и примените правила.
+                </div>
+
+                <div id="kaspi-pricing-progress" class="kaspi-pricing-progress hidden">
+                  <div class="kaspi-pricing-progress-head">
+                    <strong id="kaspi-pricing-progress-title">Операция</strong>
+                    <span id="kaspi-pricing-progress-value">0%</span>
+                  </div>
+                  <div class="kaspi-pricing-progress-track">
+                    <div id="kaspi-pricing-progress-bar" class="kaspi-pricing-progress-bar"></div>
+                  </div>
+                  <div id="kaspi-pricing-progress-note" class="minor-copy">
+                    Ожидание запуска операции.
+                  </div>
+                </div>
+
+                <div class="kaspi-pricing-sections">
+                  <section class="kaspi-pricing-section wide">
+                    <h3>Группа товаров</h3>
+                    <div class="kaspi-pricing-inline-grid">
+                      <label class="field">
+                        <span>SKU или ссылка Kaspi</span>
+                        <input
+                          id="kaspi-pricing-search-input"
+                          type="text"
+                          placeholder="https://kaspi.kz/shop/p/... или 135011584_751386387"
+                          autocomplete="off"
+                        >
+                      </label>
+                      <input id="kaspi-pricing-group-name-input" type="hidden">
+                      <textarea id="kaspi-pricing-group-skus-input" class="hidden"></textarea>
+                    </div>
+                    <div class="action-row">
+                      <button id="kaspi-pricing-group-apply-button" type="button" class="ghost">Добавить в группу</button>
+                      <button id="kaspi-pricing-reprice-button" type="button">Проверить группу</button>
+                    </div>
+                  </section>
+
+                  <section class="kaspi-pricing-section wide">
+                    <h3>Правила группы</h3>
+                    <div class="kaspi-pricing-rules-grid">
+                      <label class="field">
+                        <span>Демпинг</span>
+                        <select id="kaspi-pricing-bulk-enabled-select">
+                          <option value="on">Включить</option>
+                          <option value="off">Выключить</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>Мин. цена</span>
+                        <input id="kaspi-pricing-bulk-min-input" type="number" min="0" step="1" placeholder="10000">
+                      </label>
+                      <label class="field">
+                        <span>Макс. цена</span>
+                        <input id="kaspi-pricing-bulk-max-input" type="number" min="0" step="1" placeholder="30000">
+                      </label>
+                      <label class="field">
+                        <span>Шаг</span>
+                        <input id="kaspi-pricing-bulk-step-input" type="number" min="1" step="1" value="1">
+                      </label>
+                    </div>
+                    <div class="action-row">
+                      <button id="kaspi-pricing-bulk-apply-button" type="button" class="ghost">Сохранить правила</button>
+                    </div>
+                  </section>
+
+                  <section class="kaspi-pricing-section">
+                    <h3>Кабинет Kaspi</h3>
+                    <div class="kaspi-pricing-cabinet-meta">
+                      <p><strong>Кабинет:</strong> <span id="kaspi-pricing-cabinet-state-value">не проверялся</span></p>
+                      <p><strong>Merchant:</strong> <span id="kaspi-pricing-cabinet-merchant-value">-</span></p>
+                      <p><strong>Город:</strong> <span id="kaspi-pricing-cabinet-city-value">-</span></p>
+                      <p><strong>Склад:</strong> <span id="kaspi-pricing-cabinet-store-value">-</span></p>
+                      <p><strong>Проверка:</strong> <span id="kaspi-pricing-cabinet-checked-value">-</span></p>
+                    </div>
+                    <div id="kaspi-pricing-cabinet-status" class="status-box muted">
+                      Авторизация кабинета еще не проверялась.
+                    </div>
+                    <div class="action-row">
+                      <button id="kaspi-pricing-cabinet-auth-button" type="button" class="ghost">Проверить авторизацию</button>
+                      <button id="kaspi-pricing-cabinet-refresh-button" type="button" class="ghost">Статус кабинета</button>
+                      <button id="kaspi-pricing-cabinet-open-button" type="button" class="ghost">Открыть кабинет</button>
+                    </div>
+                  </section>
+
+                  <section class="kaspi-pricing-section">
+                    <h3>Отправка цен</h3>
+                    <label class="field compact-field">
+                      <span>Лимит отправки</span>
+                      <input id="kaspi-pricing-push-limit-input" type="number" min="1" max="200" step="1" value="200">
+                    </label>
+                    <label class="checkbox-line kaspi-pricing-push-confirm">
+                      <input id="kaspi-pricing-push-confirm-input" type="checkbox">
+                      <span>Подтверждаю отправку цен в кабинет Kaspi</span>
+                    </label>
+                    <div class="kaspi-pricing-push-meta">
+                      <p><strong>Отправка:</strong> <span id="kaspi-pricing-push-state-value">не запускалась</span></p>
+                      <p><strong>Группа:</strong> <span id="kaspi-pricing-push-group-value">-</span></p>
+                      <p><strong>План:</strong> <span id="kaspi-pricing-push-planned-value">0</span></p>
+                      <p><strong>Отправлено:</strong> <span id="kaspi-pricing-push-sent-value">0</span></p>
+                      <p><strong>Ошибок:</strong> <span id="kaspi-pricing-push-failed-value">0</span></p>
+                      <p><strong>Последний запуск:</strong> <span id="kaspi-pricing-push-finished-value">-</span></p>
+                    </div>
+                    <div id="kaspi-pricing-push-status" class="status-box muted">
+                      Сделайте проверку рынка, затем откройте предпросмотр отправки.
+                    </div>
+                    <div id="kaspi-pricing-push-results" class="status-box muted">
+                      Нет подготовленного плана отправки.
+                    </div>
+                    <div class="action-row">
+                      <button id="kaspi-pricing-push-preview-button" type="button" class="ghost">Предпросмотр</button>
+                      <button id="kaspi-pricing-push-start-button" type="button">Отправить цены</button>
+                      <button id="kaspi-pricing-push-refresh-button" type="button" class="ghost">Статус отправки</button>
+                    </div>
+                  </section>
+                </div>
+
+                <div id="kaspi-pricing-groups-list" class="kaspi-pricing-groups-list"></div>
+                <div id="kaspi-pricing-results" class="kaspi-pricing-results-surface"></div>
+              </div>
+            </div>
+          </section>
+        </section>
+      </header>
+
+      <main id="workflow-root" class="workflow-root hidden">
+        <section id="stage-source" class="stage-card">
+          <div class="stage-head">
+            <div>
+              <p class="stage-index">Шаг 1</p>
+              <h2>Карточка источника</h2>
+              <p class="stage-copy">Система показывает найденную карточку. Подтвердите, что это нужный товар.</p>
+            </div>
+            <span id="source-badge" class="badge idle">ожидание</span>
+          </div>
+
+          <div id="source-empty" class="empty-box">Карточка еще не загружена.</div>
+
+          <div id="source-content" class="hidden">
+            <div class="source-layout">
+              <div class="panel-box">
+                <img id="source-main-image" class="main-image" alt="Исходное фото">
+                <div id="source-photo-grid" class="photo-grid"></div>
+              </div>
+
+              <div class="panel-box">
+                <div class="meta-grid">
+                  <p><strong>Название:</strong> <span id="source-title-value">-</span></p>
+                  <p><strong>Бренд источника:</strong> <span id="source-brand-value">-</span></p>
+                  <p><strong>Магазин источника:</strong> <span id="source-supplier-value">-</span></p>
+                  <p><strong>Категория:</strong> <span id="source-subject-value">-</span></p>
+                  <p><strong>Фото:</strong> <span id="source-photo-count-value">-</span></p>
+                  <p><strong>Характеристики:</strong> <span id="source-characteristics-count-value">-</span></p>
+                </div>
+
+                <div class="text-block">
+                  <p class="block-label">Исходное описание</p>
+                  <textarea id="source-description-view" rows="14" readonly></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="source-confirm-button" type="button">Подтвердить карточку</button>
+              <button id="source-reject-button" type="button" class="ghost">Отклонить</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="stage-characteristics" class="stage-card hidden">
+          <div class="stage-head">
+            <div>
+              <p class="stage-index">Шаг 2</p>
+              <h2>Характеристики</h2>
+              <p class="stage-copy">Здесь можно вручную менять значения характеристик. Названия фиксированы, чтобы не ломать сопоставление с WB template.</p>
+            </div>
+            <span id="characteristics-badge" class="badge idle">ожидание</span>
+          </div>
+
+          <div id="characteristics-list" class="characteristics-list"></div>
+
+          <div id="characteristics-status" class="status-box muted">
+            После подтверждения система использует именно эти значения для текста и итогового draft.
+          </div>
+
+          <div class="action-row">
+            <button id="characteristics-confirm-button" type="button">Сохранить и продолжить</button>
+          </div>
+        </section>
+
+        <section id="stage-text" class="stage-card hidden">
+          <div class="stage-head">
+            <div>
+              <p class="stage-index">Шаг 3</p>
+              <h2>Описание</h2>
+              <p class="stage-copy">Сервис переписывает исходное описание и сохраняет содержимое. Вы можете вручную поправить итог перед подтверждением.</p>
+            </div>
+            <span id="text-badge" class="badge idle">ожидание</span>
+          </div>
+
+          <div class="text-layout">
+            <div class="panel-box">
+              <p class="block-label">Исходное описание</p>
+              <textarea id="source-description-reference" rows="16" readonly></textarea>
+            </div>
+
+            <div class="panel-box">
+              <label class="field">
+                <span>Название для публикации</span>
+                <input id="generated-title-input" type="text" placeholder="Название без бренда">
+              </label>
+              <label class="field">
+                <span>Описание для публикации</span>
+                <textarea id="generated-description-input" rows="16" placeholder="Сгенерированное описание"></textarea>
+              </label>
+              <div class="meta-grid compact">
+                <p><strong>Модель:</strong> <span id="generated-text-model">-</span></p>
+                <p><strong>Статус:</strong> <span id="generated-text-state">-</span></p>
+              </div>
+              <ul id="generated-text-notes" class="clean-list"></ul>
+            </div>
+          </div>
+
+          <div id="text-status" class="status-box muted">
+            На этом шаге нужен отдельный запрос. После генерации проверьте текст и подтвердите его.
+          </div>
+
+          <div class="action-row">
+            <button id="text-generate-button" type="button">Сгенерировать описание</button>
+            <button id="text-confirm-button" type="button" class="ghost">Подтвердить описание</button>
+          </div>
+        </section>
+
+        <section id="stage-photos" class="stage-card hidden">
+          <div class="stage-head">
+            <div>
+              <p class="stage-index">Шаг 4</p>
+              <h2>Фото</h2>
+              <p class="stage-copy">Сначала можно собрать 4 фото автоматически. Затем выберите исходное фото, слот публикации и перегенерируйте нужный кадр отдельным запросом.</p>
+            </div>
+            <span id="photos-badge" class="badge idle">ожидание</span>
+          </div>
+
+          <div class="photos-layout">
+            <div class="panel-box">
+              <p class="block-label">Исходные фото</p>
+              <p class="minor-copy">
+                Выбрано исходное фото: <strong id="selected-source-photo-label">1</strong>.
+                Выбранный слот публикации: <strong id="selected-slot-label">1</strong>.
+              </p>
+              <div id="all-source-photo-grid" class="photo-grid"></div>
+            </div>
+
+            <div class="panel-box">
+              <label class="field">
+                <span>Слот публикации</span>
+                <select id="target-slot-select">
+                  <option value="1">Слот 1</option>
+                  <option value="2">Слот 2</option>
+                  <option value="3">Слот 3</option>
+                  <option value="4">Слот 4</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Запрос для фото</span>
+                <textarea
+                  id="photo-prompt-input"
+                  rows="8"
+                  placeholder="Измени стиль карточки, сделай заметно другой дизайн, убери бренды и лишние надписи, товар не меняй."
+                ></textarea>
+              </label>
+
+              <div id="photos-status" class="status-box muted">
+                Для batch-режима система возьмет первые 4 source-фото. Для точечной правки выберите исходник и слот.
+              </div>
+
+              <div class="action-row">
+                <button id="photos-generate-batch-button" type="button">Собрать 4 фото</button>
+                <button id="photos-generate-selected-button" type="button" class="ghost">Сгенерировать выбранное фото</button>
+                <button id="photos-confirm-button" type="button" class="ghost">Подтвердить фото</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <p class="block-label">Итоговые слоты публикации</p>
+            <div id="generated-slots" class="generated-slots"></div>
+          </div>
+        </section>
+
+        <section id="stage-publish" class="stage-card hidden">
+          <div class="stage-head">
+            <div>
+              <p class="stage-index">Шаг 5</p>
+              <h2>Цена и публикация</h2>
+              <p class="stage-copy">Введите цену, проверьте готовность и отправьте карточку в WB.</p>
+            </div>
+            <span id="publish-badge" class="badge idle">ожидание</span>
+          </div>
+
+          <div class="publish-layout">
+            <div class="panel-box">
+              <label class="field">
+                <span>Цена</span>
+                <input id="price-input" type="number" min="0" step="1" placeholder="2990">
+              </label>
+
+              <details class="advanced-box">
+                <summary>Дополнительные поля WB</summary>
+                <div class="advanced-grid">
+                  <label class="field">
+                    <span>Длина</span>
+                    <input id="length-input" type="number" min="0" step="0.01" placeholder="12">
+                  </label>
+                  <label class="field">
+                    <span>Ширина</span>
+                    <input id="width-input" type="number" min="0" step="0.01" placeholder="7">
+                  </label>
+                  <label class="field">
+                    <span>Высота</span>
+                    <input id="height-input" type="number" min="0" step="0.01" placeholder="5">
+                  </label>
+                  <label class="field">
+                    <span>Вес брутто</span>
+                    <input id="weight-input" type="number" min="0" step="0.001" placeholder="0.26">
+                  </label>
+                </div>
+              </details>
+
+              <div id="draft-status" class="status-box muted">
+                Перед публикацией система еще раз проверит draft и blockers WB.
+              </div>
+
+              <div class="action-row">
+                <button id="draft-refresh-button" type="button" class="ghost">Проверить готовность</button>
+                <button id="publish-button" type="button">Отправить в WB</button>
+              </div>
+            </div>
+
+            <div class="panel-box">
+              <div id="publish-result-empty" class="empty-box">Публикация еще не запускалась.</div>
+              <div id="publish-result" class="hidden">
+                <div class="meta-grid">
+                  <p><strong>Статус:</strong> <span id="publish-status-value">-</span></p>
+                  <p><strong>nmId:</strong> <span id="publish-card-id-value">-</span></p>
+                  <p><strong>VendorCode:</strong> <span id="publish-vendor-code-value">-</span></p>
+                  <p><strong>Фото:</strong> <span id="publish-media-count-value">-</span></p>
+                </div>
+                <div class="text-block">
+                  <p class="block-label">Сообщение</p>
+                  <p id="publish-message-value" class="plain-text">-</p>
+                </div>
+                <div class="text-block">
+                  <p class="block-label">Warnings</p>
+                  <ul id="publish-warnings-list" class="clean-list"></ul>
+                </div>
+                <div class="text-block">
+                  <p class="block-label">Errors</p>
+                  <ul id="publish-errors-list" class="clean-list"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/app.js"></script>
+    <script src="/auto-mode.js"></script>
+    <script src="/design-collage.js"></script>
+    <script src="/kaspi-mode.js"></script>
+    <script src="/kaspi-pricing.js"></script>
+  </body>
+</html>
